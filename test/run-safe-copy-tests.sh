@@ -87,6 +87,18 @@ run_scenario fresh-install
 run_scenario clean-upgrade
 run_scenario collision-upgrade
 
+# Piped mode (the documented `curl ... | bash -s -- <dir>` install path):
+# main() must run. With no target argument it prints a usage error and exits
+# 1, which proves it ran without touching the network or filesystem.
+echo ""
+echo "=== Scenario: piped-execution ==="
+piped_status=0
+piped_output=$(bash -s -- < "$REPO_ROOT/bootstrap.sh" 2>&1) || piped_status=$?
+[[ "$piped_output" == *"Target project directory is required"* ]] && result=true || result=false
+assert "main() runs when bootstrap.sh is piped into bash" "$result"
+[ "$piped_status" -eq 1 ] && result=true || result=false
+assert "piped run exits 1 on missing target argument" "$result"
+
 echo ""
 if [ "$FAILURES" -eq 0 ]; then
     echo "All safe_copy() scenario checks passed."

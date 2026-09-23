@@ -491,6 +491,8 @@ rm -rf "$PRE_PULL_TMP"
 # harness that sources bootstrap.sh with assertion patterns not already
 # protected from errexit (e.g. a bare failing command outside an if/&&/||
 # context), add `set +e` right after the `source` line.
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
-    main "$@"
-fi
+#
+# The guard uses `return` (valid only in a sourced file) rather than comparing
+# BASH_SOURCE[0] to $0: when piped (`curl ... | bash`), BASH_SOURCE[0] is empty
+# and $0 is "bash", so that comparison fails and main() would never run.
+(return 0 2>/dev/null) || main "$@"
