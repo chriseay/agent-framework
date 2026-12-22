@@ -78,7 +78,7 @@ STEP 5: SHOW THE DIFF AND ASK
 Show the full diff for every file, including the whole new agent file, with the conflicts from Step 4. Then ask for my approval. List optional changes separately so that I can decline them individually.
 
 STEP 6: WRITE AND VERIFY
-After I approve, write only what I approved. Then read the changed files back. Confirm that the agent file matches BLOCK A exactly, that the inserted rule matches BLOCK B (apart from any change I approved), and that no existing content was lost.
+After I approve, write only what I approved, in this order. First create .claude/agents/second-opinion.md and read it back. If it can't be written, stop: change nothing else, above all not CLAUDE.md, because its rule would point to a reviewer that doesn't exist. Tell me what was refused. Only once the file exists, make the other edits. Then read the changed files back. Confirm that the agent file matches BLOCK A exactly, that the inserted rule matches BLOCK B (apart from any change I approved), and that no existing content was lost.
 
 STEP 7: FINISH
 Tell me:
