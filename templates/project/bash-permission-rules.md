@@ -1,4 +1,4 @@
-<!-- FRAMEWORK-OWNED FILE — maintained by Agent Framework, not the project. Unlike other project/ subdocuments, this one is authored and updated upstream; local edits will be treated as customizations by safe_copy's diff/3-way-merge logic on future bootstrap.sh runs, same as any other framework file. -->
+<!-- FRAMEWORK-OWNED FILE — maintained by Agent Framework, not the project. Unlike other project/ subdocuments, this one is authored and updated upstream. bootstrap.sh overwrites the copy under templates/project/ on every run, and does not update a copy you have made under project/. -->
 
 # Bash Permission-Prompt Rules
 

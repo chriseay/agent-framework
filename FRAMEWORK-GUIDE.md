@@ -158,7 +158,7 @@ Agent Framework separates framework-owned files (updated by `bootstrap.sh` on up
 
 **Framework-owned** — updated by `bootstrap.sh`: `CLAUDE.md`, `AGENTS.md`, `skills/`, `templates/`, `.claude/agents/` (framework agents only)
 
-`.framework-base/` is also managed automatically by `bootstrap.sh` — it stores the last version _actually installed_ for each framework file, used as the merge base on subsequent upgrades. It is gitignored; you do not need to edit or commit it.
+`.framework-base/` is also managed automatically by `bootstrap.sh` — it holds the merge base for each merged framework file, used on subsequent upgrades. `templates/` is not merged: it is overwritten on every run. It is gitignored; you do not need to edit or commit it.
 
 **Project-owned** — never overwritten: `.claude/rules/project-overrides.md`, `.workflow/state.md`, `PROJECT.md`, `ROADMAP.md`, `planning/`
 
@@ -174,13 +174,13 @@ Loaded at session start. Keep it focused on facts and context about what you're 
 
 **Bespoke sub-agents**:
 → `.claude/agents/your-agent-name.md`
-Use a unique filename that doesn't match framework agents (`doc-reviewer`, `explore-codebase`, `implement-step`, `test-runner`, `stale-phase-issue-closer`, `worktree-result-applier`). Your agents are safe on upgrade.
+Use a unique filename that doesn't match framework agents (`doc-reviewer`, `explore-codebase`, `implement-step`, `test-runner`, `stale-phase-issue-closer`, `worktree-result-applier`, `second-opinion`). Your agents are safe on upgrade.
 
 ### Migrating existing edits
 
 If you have edits already in `CLAUDE.md` or skill files:
 1. Copy your additions into `.claude/rules/project-overrides.md`
-2. Re-run `bootstrap.sh` — it 3-way merges each framework file, preserving your edits and applying new framework content automatically. If changes overlap, conflict markers are written into the file for you to resolve. If `.framework-base/` is out of sync with no valid common ancestor, the framework version is applied directly and a `Files updated from stale base` summary is printed — re-apply your edits to those files.
+2. Re-run `bootstrap.sh` — it 3-way merges each framework file, preserving your edits and applying new framework content automatically. If changes overlap, conflict markers are written into the file for you to resolve. An edited file is never replaced; if framework lines are missing from the result it is listed under `Files to check`. See [README.md](README.md#updating), including why to use the `curl` command.
 3. Your additions in `project-overrides.md` are safe; the merged framework files will include both your edits and the latest framework content
 
 ## When PROJECT.md Gets Large
@@ -293,7 +293,7 @@ Each workflow phase has a recommended **model tier** to balance cost and capabil
 | light | Conversational Q&A, simple lookups (`/discuss`, `/status`, `/pause`, `/resume`, `/issues`) |
 | codex | Mechanical subtasks dispatched via `codex-dispatch.sh` |
 
-The agent shows the current model in the status block — there's no tier-confirmation prompt; you can override the default tier for a specific phase via `PROJECT.md`, and model-fit judgment mid-phase is handled via `advisor` consultation (see `CLAUDE.md`'s Advisor Guidance section).
+The agent shows the current model in the status block — there's no tier-confirmation prompt; you can override the default tier for a specific phase via `PROJECT.md`, and model-fit judgment mid-phase is handled via `advisor` consultation, or the `second-opinion` subagent when `advisor` is unavailable (see `CLAUDE.md`'s Advisor Guidance section and [README.md](README.md#second-opinions)).
 
 Within a phase, `/plan` annotates individual steps with model tiers, and `/implement` dispatches each step to the annotated tier. See [README.md](README.md#model-routing) for the full tier-to-phase mapping and override options.
 
