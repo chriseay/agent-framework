@@ -111,8 +111,15 @@ run_scenario() {
             ;;
         collision-upgrade)
             check "dst NOT overwritten — pre-existing content preserved" grep "pre-existing project content" "$dst"
-            check "collision recorded in SKIPPED_FILES" test -n "$SKIPPED_FILES"
+            check "collision listed on its own line in SKIPPED_FILES" test "$SKIPPED_FILES" = "  - $REL_PATH"$'\n'
             check "base snapshot created from dst (for future merges)" cmp "$dst" "$base"
+            # Same again, answering "n" to the interactive overwrite prompt.
+            rm -f "$base"
+            SKIPPED_FILES=""
+            INTERACTIVE=true safe_copy "$src" "$dst" "$REL_PATH" > "$PRE_PULL_TMP/output" <<< "n"
+            check "interactive: prompt branch reached" grep "Local edits detected" "$PRE_PULL_TMP/output"
+            check "interactive: dst kept" cmp "$dst" "$PRE_PULL_TMP/dst-before"
+            check "interactive: collision listed on its own line" test "$SKIPPED_FILES" = "  - $REL_PATH"$'\n'
             ;;
         reworded-line)
             check "local rewording survives" has_line "$dst" "Rule 2 LOCAL"
@@ -171,6 +178,46 @@ run_scenario() {
             check "failure recorded" test -n "$FAILED_FILES"
             check "not reported as a conflict" test -z "$CONFLICTS"
             ;;
+        conflict-rerun)
+            check "run 1: conflict listed on its own line" test "$CONFLICTS" = "  - $REL_PATH"$'\n'
+            cp "$dst" "$PRE_PULL_TMP/dst-run1"
+            cp "$base" "$PRE_PULL_TMP/base-run1"
+
+            # Run 2: markers unresolved, and the framework has moved on.
+            sed 's/^Rule 8$/Rule 8 FRAMEWORK/' "$PRE_PULL_TMP/base-run1" > "$src"
+            git -C "$FRAMEWORK_DIR" -c user.name=test -c user.email=test@example.invalid \
+                -c commit.gpgsign=false commit -q -a -m "version"
+            CONFLICTS="" STALE_FILES=""
+            # Not $(...): a subshell would discard the report variables.
+            safe_copy "$src" "$dst" "$REL_PATH" > "$PRE_PULL_TMP/output"
+            check "run 2: dst with markers untouched" cmp "$dst" "$PRE_PULL_TMP/dst-run1"
+            check "run 2: base untouched" cmp "$base" "$PRE_PULL_TMP/base-run1"
+            check "run 2: reported as a conflict again" test "$CONFLICTS" = "  - $REL_PATH"$'\n'
+            check "run 2: prints CONFLICT" grep "CONFLICT" "$PRE_PULL_TMP/output"
+            grep -q "Merged" "$PRE_PULL_TMP/output" && result=false || result=true
+            assert "run 2: does not print Merged" "$result"
+
+            # Run 3: resolved, keeping the local wording.
+            grep -vE '^(<<<<<<<|=======|>>>>>>>|Rule 2 FRAMEWORK)' "$PRE_PULL_TMP/dst-run1" > "$dst"
+            CONFLICTS="" STALE_FILES=""
+            safe_copy "$src" "$dst" "$REL_PATH"
+            check "run 3: resolution kept" has_line "$dst" "Rule 2 LOCAL"
+            check "run 3: newer framework change applied" has_line "$dst" "Rule 8 FRAMEWORK"
+            check "run 3: no conflict" test -z "$CONFLICTS"
+            check "run 3: base updated to framework version" cmp "$src" "$base"
+            ;;
+        history-failed|history-empty|history-partial)
+            check "dst untouched" cmp "$dst" "$PRE_PULL_TMP/dst-before"
+            check "base untouched" cmp "$base" "$PRE_PULL_TMP/base-before"
+            check "failure recorded, with the reason" grep "history" <<< "$FAILED_FILES"
+            check "not reported as skipped" test -z "$SKIPPED_FILES"
+            # Without a base, one must not be created from the edited file.
+            rm -f "$base"
+            cp "$PRE_PULL_TMP/dst-before" "$dst"
+            safe_copy "$src" "$dst" "$REL_PATH"
+            check "no base: dst untouched" cmp "$dst" "$PRE_PULL_TMP/dst-before"
+            check "no base: none created" test ! -e "$base"
+            ;;
     esac
 
     teardown_scenario
@@ -205,13 +252,15 @@ run_errexit_scenario() {
 for scenario in fresh-install clean-upgrade collision-upgrade \
     reworded-line reworded-plus-framework-change overlapping-change \
     deleted-duplicate stale-base-unedited stale-base-edited no-history \
-    skipped-base uncommitted-snapshot merge-error; do
+    skipped-base uncommitted-snapshot merge-error conflict-rerun \
+    history-failed history-empty history-partial; do
     run_scenario "$scenario"
 done
 
 for scenario in collision-upgrade reworded-line reworded-plus-framework-change \
     overlapping-change stale-base-unedited stale-base-edited no-history \
-    skipped-base merge-error; do
+    skipped-base merge-error conflict-rerun history-failed history-empty \
+    history-partial; do
     run_errexit_scenario "$scenario"
 done
 

@@ -32,6 +32,16 @@
 #                      - base holds text the framework repo never committed;
 #                        the test moves it into the pre-pull snapshot
 #   merge-error        - binary content, which git merge-file refuses to merge
+#   conflict-rerun [git]
+#                      - same line changed locally and by the framework; the test
+#                        runs safe_copy again with a newer framework version
+#   history-failed     - framework .git is unreadable; base is a copy of the
+#                        edited file
+#   history-empty [git]
+#                      - as above, but git works and has no commits of the file
+#   history-partial [git]
+#                      - git log lists the newest version, then fails; base is
+#                        the real merge base, but is missing from that list
 #
 # Any relative-file-path works — this isn't hardcoded to any one framework
 # file, so it can test collisions for future additions the same way.
@@ -149,6 +159,39 @@ case "$SCENARIO" in
     merge-error)
         printf 'local\0binary\n' > "$DST"
         printf 'base\0binary\n' > "$BASE"
+        ;;
+    conflict-rerun)
+        doc "Rule 2" "Rule 8" | commit_version
+        doc "Rule 2 FRAMEWORK" "Rule 8" | commit_version
+        doc "Rule 2 LOCAL" "Rule 8" > "$DST"
+        doc "Rule 2" "Rule 8" > "$BASE"
+        FRAMEWORK_CONTENT=$(doc "Rule 2 FRAMEWORK" "Rule 8")
+        ;;
+    history-failed)
+        : "${FRAMEWORK_DIR:?this scenario needs the framework-dir argument}"
+        # A .git file pointing nowhere: git fails outright, without searching
+        # parent directories for another repo.
+        echo "gitdir: /nonexistent/framework.git" > "$FRAMEWORK_DIR/.git"
+        doc "Rule 2 LOCAL" "Rule 8" > "$DST"
+        cp "$DST" "$BASE"
+        FRAMEWORK_CONTENT=$(doc "Rule 2" "Rule 8 FRAMEWORK")
+        ;;
+    history-empty)
+        echo "unrelated" | REL_PATH="unrelated-file.md" commit_version
+        doc "Rule 2 LOCAL" "Rule 8" > "$DST"
+        cp "$DST" "$BASE"
+        FRAMEWORK_CONTENT=$(doc "Rule 2" "Rule 8 FRAMEWORK")
+        ;;
+    history-partial)
+        doc "Rule 2" "Rule 8" | commit_version
+        doc "Rule 2" "Rule 8 v2" | commit_version
+        doc "Rule 2" "Rule 8 FRAMEWORK" | commit_version
+        # Delete the first commit object, so git log fails when it gets there.
+        first=$(git -C "$FRAMEWORK_DIR" rev-parse HEAD~2)
+        rm -f "$FRAMEWORK_DIR/.git/objects/${first:0:2}/${first:2}"
+        doc "Rule 2 LOCAL" "Rule 8" > "$DST"
+        doc "Rule 2" "Rule 8" > "$BASE"
+        FRAMEWORK_CONTENT=$(doc "Rule 2" "Rule 8 FRAMEWORK")
         ;;
     *)
         echo "Unknown scenario: $SCENARIO" >&2

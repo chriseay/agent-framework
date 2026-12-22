@@ -27,10 +27,21 @@ FAILED_FILES=""
 # Print the raw git log (including blob hashes) of every version of a framework
 # file. Prints nothing if the framework directory is not a git repo; the .git
 # check stops git from picking up an unrelated repo in a parent directory.
+# Fails if there is a repo but git cannot read the file's full history from it,
+# or finds none.
 _framework_history() {
     [ -e "$FRAMEWORK_DIR/.git" ] || return 0
-    git --literal-pathspecs -C "$FRAMEWORK_DIR" log --full-history -m --format= \
-        --raw --no-abbrev --no-renames -- "$1" 2>/dev/null || return 0
+    local log
+    log=$(git --literal-pathspecs -C "$FRAMEWORK_DIR" log --full-history -m --format= \
+        --raw --no-abbrev --no-renames -- "$1" 2>/dev/null) || return 1
+    [ -n "$log" ] || return 1
+    printf '%s\n' "$log"
+}
+
+# Succeed if file $1 still has conflict markers written by safe_copy().
+_has_conflict_markers() {
+    LC_ALL=C grep -q $'^<<<<<<< local\r\\{0,1\\}$' "$1" &&
+        LC_ALL=C grep -q $'^>>>>>>> framework\r\\{0,1\\}$' "$1"
 }
 
 # Succeed if file $2 is byte-identical to a version listed in history $1.
@@ -92,8 +103,23 @@ safe_copy() {
         return
     fi
 
+    # Conflict from an earlier run not resolved yet. Merging again would succeed
+    # around the markers and hide them. Leave the base alone too, so framework
+    # changes made since then are still merged once the conflict is resolved.
+    if _has_conflict_markers "$dst"; then
+        echo "  CONFLICT: $label (still contains conflict markers from an earlier run — resolve manually)"
+        CONFLICTS="${CONFLICTS}  - ${label}"$'\n'
+        return
+    fi
+
+    # Without a readable history there is no way to tell whether the base is a
+    # framework version or a saved copy of an edited file, so don't guess.
     local history
-    history=$(_framework_history "$relative")
+    if ! history=$(_framework_history "$relative"); then
+        echo "  NOT UPDATED: $label (framework git history could not be read — local file left unchanged)"
+        FAILED_FILES="${FAILED_FILES}  - ${label} (framework git history could not be read)"$'\n'
+        return
+    fi
 
     # Case 3a: Unedited old framework version — safe to replace
     if _is_past_version "$history" "$dst"; then
@@ -106,7 +132,8 @@ safe_copy() {
     # Case 3b: Local edits exist — determine merge base. A base that was never a
     # framework version is a copy of an edited file (Case 4 saves one when it
     # skips). Merging against that would treat the edits as framework text and
-    # delete them, so ignore it. Without history, the base has to be trusted.
+    # delete them, so ignore it. If the framework directory is not a git repo
+    # there is no history to check against, and the base has to be trusted.
     # The pre-pull snapshot always comes from the framework clone, so it needs
     # no such check.
     local merge_base=""
@@ -132,7 +159,7 @@ safe_copy() {
             rm -f "$tmp"
             [ "$merge_base" = "$base" ] || cp "$merge_base" "$base"
             echo "  NOT UPDATED: $label (could not be merged — local file left unchanged)"
-            FAILED_FILES="${FAILED_FILES}  - ${label}"$'\n'
+            FAILED_FILES="${FAILED_FILES}  - ${label} (could not be merged)"$'\n'
             return
         fi
 
@@ -153,7 +180,7 @@ safe_copy() {
             echo "  Merged: $label"
         else
             echo "  CONFLICT: $label (contains conflict markers — resolve manually)"
-            CONFLICTS="${CONFLICTS}  - ${label}\n"
+            CONFLICTS="${CONFLICTS}  - ${label}"$'\n'
         fi
         return
     fi
@@ -161,7 +188,7 @@ safe_copy() {
     # Case 4: No merge base available — fall back to safe_copy behaviour
     if [ "$INTERACTIVE" = false ]; then
         echo "  SKIPPED (local edits): $label"
-        SKIPPED_FILES="${SKIPPED_FILES}  - ${label}\n"
+        SKIPPED_FILES="${SKIPPED_FILES}  - ${label}"$'\n'
         cp "$dst" "$base"   # save base so next run can merge
         return
     fi
@@ -178,7 +205,7 @@ safe_copy() {
         echo "  Overwritten: $label"
     else
         echo "  Skipped: $label"
-        SKIPPED_FILES="${SKIPPED_FILES}  - ${label}\n"
+        SKIPPED_FILES="${SKIPPED_FILES}  - ${label}"$'\n'
         cp "$dst" "$base"   # save base so next run can merge
     fi
 }
@@ -469,7 +496,8 @@ if [ -n "$CONFLICTS" ]; then
     echo "  Each file contains conflict markers: <<<<<<<, =======, >>>>>>>"
     echo "  1. Open the file and resolve each conflict region."
     echo "  2. Remove all conflict markers."
-    echo "  3. Re-run bootstrap.sh to verify the merge is clean."
+    echo "  3. Re-run bootstrap.sh. Files that still have unresolved conflicts are"
+    echo "     listed here again and get no framework updates until resolved."
     echo ""
 fi
 
@@ -487,11 +515,15 @@ if [ -n "$STALE_FILES" ]; then
 fi
 
 if [ -n "$FAILED_FILES" ]; then
-    echo "Files not updated (could not be merged; your copy is unchanged):"
+    echo "Files not updated (your copy is unchanged):"
     printf '%s' "$FAILED_FILES"
     echo ""
-    echo "  Compare each one with the framework version and update it by hand:"
+    echo "  Could not be merged: compare the file with the framework version and"
+    echo "  update it by hand:"
     echo "    diff \"$FRAMEWORK_DIR/<file>\" \"$TARGET_DIR/<file>\""
+    echo "  Framework git history could not be read: the framework clone may be"
+    echo "  damaged. Move $FRAMEWORK_DIR aside, then re-run"
+    echo "  bootstrap.sh to download a fresh copy."
     echo ""
 fi
 
