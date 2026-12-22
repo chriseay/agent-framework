@@ -179,6 +179,8 @@ At named checkpoints the agent gets an independent review. It uses Claude Code's
 
 The fallback needs no permission setup in the default configuration: the reviewer reads only this project's own transcripts. Transcripts can contain secrets; the reviewer is told never to copy or quote them. If your settings refuse the read, the checkpoint reports that no review ran.
 
+To add the fallback to a customised project without running an update, paste the prompt in [UPGRADE-ADVISOR-FALLBACK.md](UPGRADE-ADVISOR-FALLBACK.md) into Claude Code.
+
 ## GitHub Integration
 
 Requires the [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated (`gh auth login`).
@@ -211,7 +213,7 @@ After running, the script reports:
 - `Merged: <file>` — local and framework changes were combined cleanly
 - `CONFLICT: <file>` — overlapping changes; conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) are written into the file for you to resolve. It's listed again, and gets no updates, until you do
 - `Check: <file>` — some framework lines aren't in your copy. Expected if you reworded or deleted them; otherwise an earlier upgrade may have missed them
-- `SKIPPED (local edits): <file>` — no merge base, so the file was left alone
+- `SKIPPED (local edits): <file>` — no merge base, so the file was left alone. If you run the script from a terminal it asks `Overwrite? (y/N)` instead, and `y` replaces your file
 - `NOT UPDATED: <file>` — the merge couldn't be done safely; your copy is unchanged
 
 Files under `templates/` and the hook script are overwritten on every run. Project-owned files (`.claude/rules/`, `.workflow/state.md`) are never touched on upgrade.
