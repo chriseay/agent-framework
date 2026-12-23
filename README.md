@@ -48,7 +48,7 @@ When you open Claude Code, the agent immediately tells you where you are:
 ```
 Phase: 3 — Capture and Attachments
 Step:  implement (step 4 of 6)
-Model: Opus 5
+Model: Opus
 Next:  type /implement to continue
 ```
 
@@ -155,21 +155,31 @@ Setup copies both `CLAUDE.md` and `AGENTS.md` into your project. Codex CLI is op
 
 Each workflow phase has a recommended **model tier** to balance cost and capability:
 
-| Tier | Claude Model | Model ID | When Used |
-|------|-------------|----------|-----------|
-| heavy | Opus 5 | `claude-opus-5` | `/plan`, `/implement`, `/onboard` — architecture and code generation |
-| standard | Sonnet 5 | `claude-sonnet-5` | `/research`, `/test`, `/close-out`, `/retro` — investigation and summarisation |
-| light | Haiku 4.5 | `claude-haiku-4-5-20251001` | `/discuss`, `/status`, `/pause`, `/resume`, `/issues`, `/help`, `/new-project` — conversational and lookups |
-| codex | Codex CLI | — | Mechanical subtasks dispatched during `/implement` |
-| claude | Claude Code CLI | `claude-haiku-4-5-20251001` | Mechanical subtasks dispatched headlessly via `claude-dispatch.sh` (no Codex required) |
+| Tier | Model | When Used |
+|------|-------|-----------|
+| heavy | Opus | `/plan`, `/implement`, `/onboard` — architecture and code generation |
+| standard | Sonnet | `/research`, `/test`, `/close-out`, `/retro` — investigation and summarisation |
+| light | Haiku | `/discuss`, `/status`, `/pause`, `/resume`, `/issues`, `/help`, `/new-project` — conversational and lookups |
+| codex | Codex CLI | Mechanical subtasks dispatched during `/implement` |
+| claude | Claude Code CLI (Haiku) | Mechanical subtasks dispatched headlessly via `claude-dispatch.sh` (no Codex required) |
 
-The Model ID column above is a point-in-time reference — verify against Anthropic's model documentation before assuming it's still accurate. Dispatch code (including `claude-dispatch.sh`'s own `--model` default) uses the stable alias (`opus`/`sonnet`/`haiku`) instead of a hardcoded versioned ID, so it never goes stale.
+Models are named by family only. Dispatch code (including `claude-dispatch.sh`'s own `--model` default) uses the matching alias (`opus`/`sonnet`/`haiku`), never a versioned ID, so it never goes stale. Fable has no tier: choose it manually if you want it.
 
-The agent shows the current model in the status block at the start of each phase — there's no tier-confirmation prompt; model-fit judgment is handled via `advisor` consultation instead (see `CLAUDE.md`'s Advisor Guidance section).
+The agent shows the current model in the status block at the start of each phase — there's no tier-confirmation prompt; model-fit judgment is handled via `advisor` consultation instead (see [Second Opinions](#second-opinions)).
 
 To override the default tier for a specific phase, fill in the "Your Override" column in the Model Routing table in `PROJECT.md`.
 
 Within a phase, `/plan` annotates individual steps with model tiers, and `/implement` dispatches each step to the annotated tier — so a single phase can use multiple models.
+
+## Second Opinions
+
+At named checkpoints the agent gets an independent review. It uses Claude Code's `advisor` tool when the session has it, and otherwise the `second-opinion` subagent (Opus), which reads the session transcript. Each checkpoint says which reviewer ran, or that none did. The rule is in `CLAUDE.md`'s Advisor Guidance section.
+
+`advisor` is deprecated: it turns off on 5 January 2027 for subscription and Console accounts. Setting `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` in the `env` block of your user settings (`~/.claude/settings.json`) keeps it for now, with no promised end date. `bootstrap.sh` doesn't change this for you.
+
+The fallback needs no permission setup in the default configuration: the reviewer reads only this project's own transcripts. Transcripts can contain secrets; the reviewer is told never to copy or quote them. If your settings refuse the read, the checkpoint reports that no review ran.
+
+To add the fallback to a customised project without running an update, paste the prompt in [UPGRADE-ADVISOR-FALLBACK.md](UPGRADE-ADVISOR-FALLBACK.md) into Claude Code.
 
 ## GitHub Integration
 
@@ -194,18 +204,19 @@ Run the same install command again — it pulls the latest version and updates f
 curl -sL https://raw.githubusercontent.com/chriseay/agent-framework/main/bootstrap.sh | bash -s -- /path/to/your/project
 ```
 
-The script performs a **3-way merge** for each framework file. Your local edits are preserved and new framework content is applied on top. A `.framework-base/` directory (gitignored) is created in your project to store the last version _actually installed_ for each file, which serves as the merge base on subsequent upgrades.
+Use the `curl` command above. If you run the local script instead, run `git -C ~/.agent-framework pull` first: an older copy loads its old merge logic before it pulls the fix, and that logic could overwrite local edits.
 
-If `.framework-base/` has fallen out of sync (e.g., a file was skipped in a previous upgrade), the script detects this before merging:
-- **No user edits in the project file**: the base is reset automatically and the merge proceeds normally.
-- **User edits present with no valid common ancestor**: the framework version is applied directly and a `Files updated from stale base` summary is printed at the end — re-apply your local additions to those files and move them into `.claude/rules/project-overrides.md`.
+`CLAUDE.md`, `AGENTS.md`, `skills/`, `.claude/agents/` and `claude-dispatch.sh` are never copied over once you've edited them. An unedited older version is updated; an edited file gets a **3-way merge**. A `.framework-base/` directory (gitignored) holds the merge base for each file.
 
 After running, the script reports:
+- `Updated: <file>` — an unedited older version was replaced
 - `Merged: <file>` — local and framework changes were combined cleanly
-- `CONFLICT: <file>` — overlapping changes could not be auto-resolved; standard conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) are written into the file for you to resolve manually
-- `Updated (stale base — N edit(s) need re-checking): <file>` — framework applied; review your local edits
+- `CONFLICT: <file>` — overlapping changes; conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) are written into the file for you to resolve. It's listed again, and gets no updates, until you do
+- `Check: <file>` — some framework lines aren't in your copy. Expected if you reworded or deleted them; otherwise an earlier upgrade may have missed them
+- `SKIPPED (local edits): <file>` — no merge base, so the file was left alone. If you run the local script directly in a terminal (not through `curl ... | bash`) it asks `Overwrite? (y/N)` instead, and `y` replaces your file
+- `NOT UPDATED: <file>` — the merge couldn't be done safely; your copy is unchanged
 
-Project-owned files (`.claude/rules/`, `.workflow/state.md`) are never touched on upgrade.
+Files under `templates/` and the hook script are overwritten on every run. Project-owned files (`.claude/rules/`, `.workflow/state.md`) are never touched on upgrade.
 
 ## Customising
 
@@ -222,7 +233,7 @@ Agent Framework has a clean separation between framework-owned and project-owned
 | `claude-dispatch.sh` | Headless dispatch script |
 | `templates/` | Artifact scaffolding |
 
-Don't edit these directly — changes will be overwritten on the next `bootstrap.sh` run.
+Prefer not to edit these directly: `templates/` is overwritten on every run, and edits elsewhere have to be merged on each upgrade (see [Updating](#updating)).
 
 ### Project-owned (never touched by bootstrap.sh)
 
@@ -243,7 +254,7 @@ This file is created automatically by `bootstrap.sh` and auto-loaded by Claude C
 
 **Bespoke sub-agents** (custom agent definitions for your project):
 → `.claude/agents/your-agent-name.md`
-Use a unique filename that doesn't match framework agents (`doc-reviewer`, `explore-codebase`, `implement-step`, `test-runner`, `stale-phase-issue-closer`, `worktree-result-applier`). Your agents are never overwritten.
+Use a unique filename that doesn't match framework agents (`doc-reviewer`, `explore-codebase`, `implement-step`, `test-runner`, `stale-phase-issue-closer`, `worktree-result-applier`, `second-opinion`). Your agents are never overwritten.
 
 **Project facts** (tech stack, architecture, lessons learned):
 → `PROJECT.md` — the knowledge document Claude reads for context.
@@ -258,8 +269,12 @@ If you have a project with edits already in `CLAUDE.md` or skill files:
 
 ## Status
 
+Previously completed — **v1.9 — Second-Opinion Resilience**:
+- Phase 35: Advisor Deprecation Fallback (complete)
+
 Previously completed — **v1.8 — Continued Field Alignment**:
 - Phase 33: Home Dashboard Update Audit (complete)
+- Phase 34: Backport Home Dashboard Findings (complete)
 
 Previously completed — **v1.7 — Field-Tested Improvements**:
 - Phase 31: Real-World Usage Audit (complete)
