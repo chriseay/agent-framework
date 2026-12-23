@@ -6,7 +6,7 @@ New to the framework? Start with the [tutorial](TUTORIAL.md) — it walks you th
 
 ## Quick Start
 
-1. Copy `CLAUDE.md`, `.workflow/`, `skills/`, `templates/`, and `.gitignore` into your project root.
+1. Copy `CLAUDE.md`, `.workflow/`, `skills/`, `templates/`, `.claude/agents/`, and `.gitignore` into your project root.
 2. Start Claude Code.
 3. The agent reads `.workflow/state.md` and tells you what to do:
    - **New project (no code yet)**: "Type `/new-project` to get started."
@@ -156,9 +156,9 @@ Next session, the agent reads the state and picks up exactly where you left off.
 
 Agent Framework separates framework-owned files (updated by `bootstrap.sh` on upgrade) from project-owned files (never touched on upgrade).
 
-**Framework-owned** — updated by `bootstrap.sh`: `CLAUDE.md`, `AGENTS.md`, `skills/`, `templates/`, `.claude/agents/` (framework agents only)
+**Framework-owned** — updated by `bootstrap.sh`: `CLAUDE.md`, `AGENTS.md`, `skills/`, `templates/`, `.claude/agents/` (framework agents only), `claude-dispatch.sh`
 
-`.framework-base/` is also managed automatically by `bootstrap.sh` — it holds the merge base for each merged framework file, used on subsequent upgrades. `templates/` is not merged: it is overwritten on every run. It is gitignored; you do not need to edit or commit it.
+`.framework-base/` is also managed automatically by `bootstrap.sh` — it holds the merge base for each merged framework file, used on subsequent upgrades. It is gitignored; you do not need to edit or commit it. `templates/` is not merged: it is overwritten on every run.
 
 **Project-owned** — never overwritten: `.claude/rules/project-overrides.md`, `.workflow/state.md`, `PROJECT.md`, `ROADMAP.md`, `planning/`
 
@@ -180,7 +180,7 @@ Use a unique filename that doesn't match framework agents (`doc-reviewer`, `expl
 
 If you have edits already in `CLAUDE.md` or skill files:
 1. Copy your additions into `.claude/rules/project-overrides.md`
-2. Re-run `bootstrap.sh` — it 3-way merges each framework file, preserving your edits and applying new framework content automatically. If changes overlap, conflict markers are written into the file for you to resolve. An edited file is never replaced; if framework lines are missing from the result it is listed under `Files to check`. See [README.md](README.md#updating), including why to use the `curl` command.
+2. Re-run `bootstrap.sh` — it 3-way merges each framework file, preserving your edits and applying new framework content automatically. If changes overlap, conflict markers are written into the file for you to resolve. An edited file is never replaced without asking; if framework lines are missing from the result it is listed under `Files to check`. See [README.md](README.md#updating), including why to use the `curl` command.
 3. Your additions in `project-overrides.md` are safe; the merged framework files will include both your edits and the latest framework content
 
 ## When PROJECT.md Gets Large

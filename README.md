@@ -213,7 +213,7 @@ After running, the script reports:
 - `Merged: <file>` — local and framework changes were combined cleanly
 - `CONFLICT: <file>` — overlapping changes; conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) are written into the file for you to resolve. It's listed again, and gets no updates, until you do
 - `Check: <file>` — some framework lines aren't in your copy. Expected if you reworded or deleted them; otherwise an earlier upgrade may have missed them
-- `SKIPPED (local edits): <file>` — no merge base, so the file was left alone. If you run the script from a terminal it asks `Overwrite? (y/N)` instead, and `y` replaces your file
+- `SKIPPED (local edits): <file>` — no merge base, so the file was left alone. If you run the local script directly in a terminal (not through `curl ... | bash`) it asks `Overwrite? (y/N)` instead, and `y` replaces your file
 - `NOT UPDATED: <file>` — the merge couldn't be done safely; your copy is unchanged
 
 Files under `templates/` and the hook script are overwritten on every run. Project-owned files (`.claude/rules/`, `.workflow/state.md`) are never touched on upgrade.
@@ -269,8 +269,12 @@ If you have a project with edits already in `CLAUDE.md` or skill files:
 
 ## Status
 
+Previously completed — **v1.9 — Second-Opinion Resilience**:
+- Phase 35: Advisor Deprecation Fallback (complete)
+
 Previously completed — **v1.8 — Continued Field Alignment**:
 - Phase 33: Home Dashboard Update Audit (complete)
+- Phase 34: Backport Home Dashboard Findings (complete)
 
 Previously completed — **v1.7 — Field-Tested Improvements**:
 - Phase 31: Real-World Usage Audit (complete)
