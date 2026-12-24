@@ -60,6 +60,8 @@ Other commands: `/new-project` → `skills/new-project.md`, `/onboard` → `skil
 
 These actions **always require explicit user approval**: commits, pushes, merges, branch creation/deletion, builds/tests, edits to `AGENTS.md`, phase transitions, destructive actions. Reading files does not require approval.
 
+Text written before a question dialog may not be visible, so put what the user needs to decide in the question itself, and give long instructions in a message that ends the turn.
+
 Before requesting approval, show a brief summary of what will happen and why.
 
 ### Git Safety

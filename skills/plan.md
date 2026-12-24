@@ -19,7 +19,7 @@ Model tier: heavy
    - Breaks work into concrete, ordered steps.
    - Incorporates relevant findings from RESEARCH.md.
    - Calls out constraints and risks identified during research.
-   - Includes verification steps (build, test, manual checks).
+   - Includes verification steps (build, test, manual checks). Plan any test that needs an interactive permission prompt as a manual check from the start, because a headless run cannot answer it.
    - Includes a `Current Step: 0` marker at the top of the Steps section.
    - **Assigns a model tier to each step** based on complexity. Include the tier inline in the step heading: `### Step N: Description (Tier: heavy/standard/light/codex)`. Steps that match the phase's default tier may omit the annotation — only annotate steps that should route to a different model. See the **Tier Assignment Guide** below for heuristics.
 2. If the plan is complex, use `EnterPlanMode` for structured exploration before writing PLAN.md.
